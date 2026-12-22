@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>Mock Spotify 底栏</title></head>
+<body>
+<footer data-testid="now-playing-bar">
+  <div data-testid="now-playing-widget">
+    <a href="/track/123" aria-label="Song">正在播放：某首歌</a>
+    <span data-testid="context-item-info-artist">Some Artist</span>
+  </div>
+</footer>
+<audio id="a" src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=" loop></audio>
+<script>
+const w=document.getElementById('now-playing-widget');
+const a=document.getElementById('a');
+document.getElementById('a').play().catch(()=>{});
+// 用 ?ad=1 模拟抽广告
+const isAd=new URLSearchParams(location.search).get('ad')==='1';
+if(isAd){
+  w.setAttribute('aria-label','Advertisement');
+}
+window.__setAd=(v)=>{
+  if(v){w.setAttribute('aria-label','Advertisement');}
+  else{w.removeAttribute('aria-label');}
+};
+</script>
+</body></html>

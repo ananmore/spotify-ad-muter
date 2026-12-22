@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spotify 广告静音器</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      width: 340px; margin: 0; padding: 16px; background: #121212; color: #fff;
+      font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+    h1 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 16px; font-weight: 700; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #1ed760; box-shadow: 0 0 8px rgba(30,215,96,.7); flex: none; }
+    .sub { margin: 0 0 14px; color: #a7a7a7; font-size: 12px; }
+    .row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    .row:last-of-type { border-bottom: none; }
+    .label { display: flex; flex-direction: column; gap: 2px; }
+    .label b { font-weight: 600; }
+    .label small { color: #a7a7a7; font-size: 11.5px; line-height: 1.4; }
+    .switch { position: relative; width: 44px; height: 24px; flex: none; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; cursor: pointer; border-radius: 999px;
+      background: #535353; transition: background .18s ease;
+    }
+    .slider::before {
+      content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px;
+      border-radius: 50%; background: #fff; transition: transform .18s ease;
+    }
+    .switch input:checked + .slider { background: #1ed760; }
+    .switch input:checked + .slider::before { transform: translateX(20px); }
+    .status {
+      margin-top: 14px; padding: 10px 12px; border-radius: 8px;
+      background: rgba(255,255,255,.06); font-size: 12.5px; color: #d7d7d7;
+    }
+    .status b { color: #1ed760; }
+    .logbar { display: flex; gap: 6px; margin-top: 10px; }
+    .logbar button {
+      flex: 1; padding: 7px 8px; border-radius: 8px; cursor: pointer;
+      border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.08);
+      color: #e6e6e6; font: 600 12px/1.2 inherit;
+    }
+    .logbar button:hover { background: rgba(255,255,255,.14); }
+    #logbox {
+      margin-top: 8px; height: 180px; overflow: auto; padding: 8px 10px;
+      border-radius: 8px; background: #0c0c0c; border: 1px solid rgba(255,255,255,.08);
+      color: #cfcfcf; font: 11.5px/1.6 Consolas, Menlo, monospace; white-space: pre-wrap;
+      word-break: break-all; display: none;
+    }
+  </style>
+</head>
+<body>
+  <h1><span class="dot"></span>Spotify 广告静音器</h1>
+  <p class="sub">仅作用于 open.spotify.com · 极简安全版</p>
+
+  <div class="row">
+    <div class="label"><b>启用屏蔽</b><small>关闭后恢复 Spotify 原始行为</small></div>
+    <label class="switch"><input type="checkbox" id="enabled"><span class="slider"></span></label>
+  </div>
+
+  <div class="row">
+    <div class="label"><b>广告期间静音</b><small>广告不发声，结束后自动恢复</small></div>
+    <label class="switch"><input type="checkbox" id="muteAds"><span class="slider"></span></label>
+  </div>
+
+  <div class="row">
+    <div class="label"><b>右下角浮标</b><small>显示「🔇 广告已静音」</small></div>
+    <label class="switch"><input type="checkbox" id="showBadge"><span class="slider"></span></label>
+  </div>
+
+  <div class="status" id="status">正在读取…</div>
+  <div class="status" id="adcount" style="margin-top:8px;">已拦截广告：<b>0</b> 次</div>
+
+  <div class="logbar">
+    <button id="btnLog">查看日志</button>
+    <button id="btnCopy">复制日志</button>
+    <button id="btnClear">清空</button>
+  </div>
+  <pre id="logbox"></pre>
+
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "Spotify 广告静音器",
+  "version": "1.4.0",
+  "description": "极简安全版 + 日志：Spotify 网页版广告出现时自动静音、结束恢复，不卡页面；内置日志可在弹窗查看和复制。",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Spotify 广告静音器",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": ["https://open.spotify.com/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://open.spotify.com/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ]
+}
