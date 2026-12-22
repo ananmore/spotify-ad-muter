@@ -1,0 +1,49 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Package extension
+        run: |
+          mkdir -p dist
+          zip -j dist/spotify-ad-muter-${{ github.ref_name }}.zip manifest.json content.js content.css popup.html popup.js README.md LICENSE
+          zip dist/spotify-ad-muter-${{ github.ref_name }}.zip icons/icon16.png icons/icon32.png icons/icon48.png icons/icon128.png
+
+      - name: Create or update release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          body: |
+            Spotify 广告静音器 ${{ github.ref_name }}（Chrome / Edge MV3 扩展）
+
+            ## 安装
+            1. 下载下方 `spotify-ad-muter-${{ github.ref_name }}.zip` 并解压
+            2. `chrome://extensions/` → 打开右上角「开发者模式」
+            3. 「加载已解压的扩展程序」→ 选择解压后的文件夹
+            4. 打开 https://open.spotify.com/ ，广告出现时自动静音、结束自动恢复
+
+            ## 更新日志
+            - 广告出现自动静音、结束恢复，只动 `audio.muted`，不改播放进度
+            - 600ms 轻量轮询固定 `data-testid` 节点，无 MutationObserver、无全页 DOM 遍历
+            - 弹窗三开关（启用 / 广告期间静音 / 浮标）+ 累计拦截计数 + 日志查看
+            - 修复浮标 `showBadge is not a function` 报错
+            - 权限极小：仅 `storage` + `activeTab`，host 仅 open.spotify.com
+          files: |
+            dist/spotify-ad-muter-${{ github.ref_name }}.zip
+          generate_release_notes: false
+          draft: false
+          prerelease: false
