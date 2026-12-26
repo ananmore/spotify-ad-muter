@@ -4,12 +4,12 @@
 
 **Chrome / Edge 浏览器扩展（Manifest V3）**：Spotify 网页版（open.spotify.com）广告一出现就自动静音，广告结束自动恢复原音量。
 
-不跳过、不加速、不改播放进度——**只动 `audio.muted` 这一个属性**，对页面零干扰，不会造成卡顿或播放器异常。
+不跳过、不加速、不改播放进度——**只在页面主世界 hook `HTMLMediaElement.prototype.play` 设 `muted`**，抓不到媒体元素时回退点击 Spotify 自带静音按钮；无 MutationObserver、无全页 DOM 遍历，不会造成卡顿或播放器异常。
 
 ## ✨ 特性
 
 - 🎯 **广告检测**：每 600ms 轮询几个固定的 `data-testid` 节点与 `now-playing-widget` 的 aria-label / 链接，命中广告即静音
-- 🔇 **纯静音策略**：广告期间 `audio.muted = true`，结束后恢复原本的 muted 状态；无 MutationObserver、无全页 DOM 遍历、无 `currentTime` seek、无 `playbackRate` 倍速
+- 🔇 **纯静音策略**：`main-hook.js` 在页面主世界（MAIN world）hook `play()` 抓住真实媒体元素并设 `muted = true`；若 Spotify 把音频藏在 Shadow DOM / 游离节点导致抓不到，则回退点击界面静音按钮；广告结束恢复原音量。无 `currentTime` seek、无 `playbackRate` 倍速
 - 🛡️ **全程 try/catch**：脚本任何异常都不影响 Spotify 页面本身
 - 🏷️ **右下角浮标**：广告静音期间显示「🔇 广告已静音 · 累计 N 次」
 - ⚙️ **弹窗设置**：启用开关 / 广告期间静音 / 浮标显示，三个开关即开即用
@@ -18,7 +18,7 @@
 
 ## 📥 安装
 
-1. 下载 [Release](https://github.com/ananmore/spotify-ad-muter/releases) 中的 `spotify-ad-muter-v1.5.0.zip` 并解压（或直接 clone 本仓库）
+1. 下载 [Release](https://github.com/ananmore/spotify-ad-muter/releases) 中的 `spotify-ad-muter-v1.6.0.zip` 并解压（或直接 clone 本仓库）
 2. 打开 `chrome://extensions/`
 3. 右上角打开**开发者模式**
 4. 点击**加载已解压的扩展程序**，选择解压后的文件夹
@@ -48,7 +48,8 @@ __spotifyAdMuter.detectAd()   // 当前是否判定为广告
 ```
 spotify-ad-muter/
 ├─ manifest.json    # MV3 清单，权限仅 open.spotify.com
-├─ content.js       # 广告检测 + 静音（核心逻辑）
+├─ main-hook.js     # 页面主世界音频钩子（v1.6 新增，抓取真实播放元素）
+├─ content.js       # 广告检测 + 静音控制 + 日志（核心逻辑）
 ├─ content.css      # 浮标样式
 ├─ popup.html       # 弹窗界面
 ├─ popup.js         # 弹窗逻辑（开关、状态、日志）
@@ -70,7 +71,8 @@ spotify-ad-muter/
 | v1.2 | `setInterval` + `MutationObserver` 高频扫全页 DOM | Spotify DOM 巨大，页面无响应 ❌ |
 | v1.3 | 只用 `audio.muted` 静音，极轻量轮询 | 无卡顿风险 ✅ |
 | v1.4 | v1.3 + 内置日志（console / storage / 本地日志服务） | 可观测性 ✅ |
-| **v1.5.0** | 修复浮标函数报错（`showBadge is not a function`），整理发布 | 当前版本 ✅ |
+| v1.5.0 | 修复浮标函数报错（`showBadge is not a function`），整理发布 | ✅ |
+| **v1.6.0** | 修复 `document.querySelectorAll('audio')` 恒为 0 导致静音失效：新增主世界 `play` 钩子 + 界面静音按钮兜底 | 当前版本 ✅ |
 
 > 如果页面因旧版本（v1.1/v1.2）卡死打不开：在 `chrome://extensions/` 关闭或移除扩展 → F5 刷新 Spotify → 仍转圈则 F12 → `Application` → `Storage` → **Clear site data** → 再刷新。
 
