@@ -1,9 +1,9 @@
-/* popup.js — 极简版 v1.4.0（含日志查看） */
+/* popup.js — v1.7.0（含日志查看与加速开关） */
 (function () {
   'use strict';
 
-  var KEYS = ['enabled', 'muteAds', 'showBadge'];
-  var DEFAULTS = { enabled: true, muteAds: true, showBadge: true };
+  var KEYS = ['enabled', 'muteAds', 'showBadge', 'speedUp'];
+  var DEFAULTS = { enabled: true, muteAds: true, showBadge: true, speedUp: true };
 
   function $(id) { return document.getElementById(id); }
 
@@ -11,6 +11,7 @@
     $('enabled').checked = !!s.enabled;
     $('muteAds').checked = !!s.muteAds;
     $('showBadge').checked = !!s.showBadge;
+    $('speedUp').checked = !!s.speedUp;
   }
 
   function read(cb) {
@@ -46,8 +47,13 @@
           setStatus('请按 F5 刷新 Spotify 页面让脚本生效。');
           return;
         }
-        if (res.adActive) setStatus('<b>正在播放广告，已静音</b>');
-        else setStatus('监控中，广告出现会自动静音。');
+        if (res.adActive) {
+          setStatus('<b>正在播放广告，已静音' + (res.speedActive ? ' + 2x 加速' : '') + '</b>');
+        } else if (res.speedAborted) {
+          setStatus('加速已自动回退（' + (res.speedAbortReason || '异常') + '），当前纯静音。');
+        } else {
+          setStatus('监控中，广告出现会自动静音。');
+        }
         var cnt = $('adcount');
         if (cnt) cnt.innerHTML = '已拦截广告：<b>' + (res.adCount || 0) + '</b> 次';
       });
@@ -159,7 +165,7 @@
       render(s);
       refresh(s);
 
-      ['enabled', 'muteAds', 'showBadge'].forEach(function (key) {
+      ['enabled', 'muteAds', 'showBadge', 'speedUp'].forEach(function (key) {
         $(key).addEventListener('change', function () {
           var patch = {};
           patch[key] = $(key).checked;
