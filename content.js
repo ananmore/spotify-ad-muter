@@ -1,12 +1,11 @@
-/* Spotify 广告静音器 v1.6.0（主世界音频钩子 + 界面静音兜底 + 日志）
+/* Spotify 广告静音器 v1.7.0（主世界音频钩子 + 温和加速自动回退 + 日志）
  * 仅作用于 https://open.spotify.com/*
  *
- * 修复 v1.4/v1.5 静音失效：document.querySelectorAll('audio') 恒为 0，
- * 因为 Spotify 的媒体元素不在普通 document 树下。现在由 main-hook.js 在页面主世界
- * hook HTMLMediaElement.prototype.play 抓住真实媒体元素，再通过自定义事件静音；
- * 若仍抓不到，则回退点击 Spotify 自带的静音按钮。
+ * v1.6 修复了静音失效：main-hook.js 在页面主世界 hook play() 抓真实媒体元素。
+ * v1.7 新增广告期间 2x 温和加速（不动 currentTime），一旦停滞/倍速被重置/超时，
+ * 立刻恢复原速并自动退回纯静音（等同 v1.6 行为）。
  *
- * 依然：无 seek、无倍速、无 MutationObserver、无全页遍历。
+ * 依然：无 seek、无 MutationObserver、无全页遍历。
  */
 (function () {
   'use strict';
@@ -15,7 +14,7 @@
   window.__spotifyAdMuterLoaded = true;
 
   var TAG = '[SpotifyAdMuter]';
-  var VERSION = '1.6.0';
+  var VERSION = '1.7.0';
   var POLL_MS = 600;
   var AD_GRACE_MS = 1500;
   var LOG_KEY = 'samLogs';
@@ -39,6 +38,11 @@
   var mediaPlaying = 0;
   var uiMutedByUs = false;
   var uiMuteAttempts = 0;
+
+  var speedUpOn = true;
+  var speedActive = false;
+  var speedAborted = false;
+  var speedAbortReason = '';
 
   /* ---------- 0. 日志 ---------- */
   var logs = [];
@@ -102,6 +106,23 @@
     } catch (e) {}
   }
 
+  function setSpeed(flag) {
+    try {
+      document.dispatchEvent(new Event(flag ? 'sam-speed-on' : 'sam-speed-off'));
+    } catch (e) {}
+  }
+
+  function startSpeed() {
+    if (!speedUpOn || speedAborted || !muteAds || !enabled) return;
+    if (speedActive) return;
+    setSpeed(true);
+  }
+
+  function stopSpeed() {
+    if (!speedActive) return;
+    setSpeed(false);
+  }
+
   try {
     document.addEventListener('sam-media-update', function (ev) {
       var d = ev && ev.detail;
@@ -113,16 +134,38 @@
         logEvt('FALLBACK', '主世界 audio=0，改用界面静音按钮');
       }
     });
+    document.addEventListener('sam-speed-update', function (ev) {
+      var d = ev && ev.detail;
+      if (!d) return;
+      if (d.active && !speedActive) {
+        speedActive = true;
+        logEvt('SPEED_ON', '2x 加速已启用');
+      } else if (!d.active && speedActive) {
+        speedActive = false;
+        if (d.reason && d.reason !== 'off') {
+          logEvt('SPEED_OFF', '原因=' + d.reason + ' 已恢复原速');
+        }
+      }
+    });
+    document.addEventListener('sam-speed-abort', function (ev) {
+      var d = ev && ev.detail;
+      speedAborted = true;
+      speedActive = false;
+      speedAbortReason = (d && d.reason) || '未知';
+      logEvt('SPEED_ABORT', '原因=' + speedAbortReason + '，已回退纯静音');
+    });
   } catch (e) {}
 
   /* ---------- 2. 读设置 ---------- */
   try {
-    chrome.storage.local.get({ enabled: true, muteAds: true, showBadge: true }, function (res) {
+    chrome.storage.local.get({ enabled: true, muteAds: true, showBadge: true, speedUp: true }, function (res) {
       if (chrome.runtime.lastError || !res) return;
       enabled = res.enabled !== false;
       muteAds = res.muteAds !== false;
       showBadgeOn = res.showBadge !== false;
-      logEvt('INIT', 'enabled=' + enabled + ' muteAds=' + muteAds + ' showBadge=' + showBadgeOn);
+      speedUpOn = res.speedUp !== false;
+      logEvt('INIT', 'enabled=' + enabled + ' muteAds=' + muteAds +
+        ' showBadge=' + showBadgeOn + ' speedUp=' + speedUpOn);
       if (!enabled && adActive) stopAd();
     });
   } catch (e) {}
@@ -130,7 +173,8 @@
   try {
     chrome.storage.onChanged.addListener(function (changes, area) {
       if (area !== 'local') return;
-      var hit = ('enabled' in changes) || ('muteAds' in changes) || ('showBadge' in changes);
+      var hit = ('enabled' in changes) || ('muteAds' in changes) ||
+        ('showBadge' in changes) || ('speedUp' in changes);
       if (!hit) return;
       if ('enabled' in changes) enabled = changes.enabled.newValue !== false;
       if ('muteAds' in changes) muteAds = changes.muteAds.newValue !== false;
@@ -138,7 +182,13 @@
         showBadgeOn = changes.showBadge.newValue !== false;
         if (!showBadgeOn) hideBadge();
       }
-      logEvt('SETTING', 'enabled=' + enabled + ' muteAds=' + muteAds + ' showBadge=' + showBadgeOn);
+      if ('speedUp' in changes) {
+        speedUpOn = changes.speedUp.newValue !== false;
+        if (speedUpOn) speedAborted = false;
+        else stopSpeed();
+      }
+      logEvt('SETTING', 'enabled=' + enabled + ' muteAds=' + muteAds +
+        ' showBadge=' + showBadgeOn + ' speedUp=' + speedUpOn);
       if (!enabled && adActive) stopAd();
     });
   } catch (e) {}
@@ -264,6 +314,7 @@
     if (!muted) return;
     muted = false;
     try {
+      stopSpeed();
       setMainMuted(false);
       if (uiMutedByUs) {
         uiSetMuted(false);
@@ -285,7 +336,7 @@
         var root = document.body || document.documentElement;
         if (root) root.appendChild(badge);
       }
-      badge.textContent = '🔇 广告已静音 · 累计 ' + adCount + ' 次';
+      badge.textContent = '🔇 广告已静音' + (speedActive ? ' · 2x' : '') + ' · 累计 ' + adCount + ' 次';
       badge.style.display = 'flex';
     } catch (e) {}
   }
@@ -305,7 +356,10 @@
     try { chrome.storage.local.set({ samAdCount: adCount }); } catch (e) {}
     logEvt('AD_START', '命中=' + (detail || '?') + ' 累计=' + adCount);
     showBadge();
-    if (muteAds) muteAll();
+    if (muteAds) {
+      muteAll();
+      startSpeed();
+    }
   }
 
   function stopAd() {
@@ -339,7 +393,8 @@
           if (now - lastTrace >= 5000) {
             lastTrace = now;
             logEvt('AD_TRACE', 'media=' + mediaCount + ' 播放=' + mediaPlaying +
-              ' ui静音=' + uiMutedByUs + ' 命中=' + detail);
+              ' ui静音=' + uiMutedByUs + ' 加速=' + (speedActive ? '2x' : 'off') +
+              ' 命中=' + detail);
           }
         }
       } else if (adActive && now - lastAdSeen > AD_GRACE_MS) {
@@ -362,6 +417,10 @@
           muteAds: muteAds,
           audioCount: countAudio(),
           adCount: adCount,
+          speedUp: speedUpOn,
+          speedActive: speedActive,
+          speedAborted: speedAborted,
+          speedAbortReason: speedAbortReason,
           version: VERSION
         });
         return true;
@@ -420,7 +479,11 @@
         muted: muted,
         audioCount: countAudio(),
         mediaCount: mediaCount,
-        uiMutedByUs: uiMutedByUs
+        uiMutedByUs: uiMutedByUs,
+        speedUp: speedUpOn,
+        speedActive: speedActive,
+        speedAborted: speedAborted,
+        speedAbortReason: speedAbortReason
       };
     }
   };
