@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Spotify 广告静音器",
-  "version": "1.7.0",
-  "description": "Spotify 网页版广告自动静音、结束恢复，主世界音频钩子 + 2x 温和加速自动回退，不卡页面；内置日志与拦截计数。",
+  "version": "1.6.0",
+  "description": "Spotify 网页版广告自动静音、结束恢复，主世界音频钩子 + 界面静音兜底，不卡页面；内置日志与拦截计数。",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
